@@ -189,7 +189,7 @@ struct SaveShareButtons: View {
                             .padding(.vertical, 14)
                     }
                 }
-                .glassEffect(.regular.tint(.blue).interactive(), in: .capsule)
+                .glassEffect(.regular.tint(winUIAccent).interactive(), in: .capsule)
                 .disabled(data == nil || isSaving)
             }
         }
@@ -233,19 +233,81 @@ struct SaveShareButtons: View {
     }
 }
 
-/// 渐变背景，三个页面共用。
+/// WinUI 强调色（Fluent Accent）。
+let winUIAccent = Color(red: 0.0, green: 0.404, blue: 0.753)
+
+/// Mica 云母背景 + 液态玻璃彩色光晕，四个页面共用。
 struct GlassBackground: View {
     var body: some View {
-        LinearGradient(
-            colors: [Color.blue.opacity(0.18), Color.pink.opacity(0.14), Color.teal.opacity(0.16)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color(red: 0.949, green: 0.961, blue: 0.976),
+                    Color(red: 0.925, green: 0.941, blue: 0.961),
+                    Color(red: 0.945, green: 0.949, blue: 0.965)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            // 液态玻璃光晕（给底栏和卡片透色用）
+            Circle()
+                .fill(Color.blue.opacity(0.20))
+                .frame(width: 340, height: 340)
+                .blur(radius: 70)
+                .offset(x: -130, y: -260)
+            Circle()
+                .fill(Color.pink.opacity(0.16))
+                .frame(width: 300, height: 300)
+                .blur(radius: 70)
+                .offset(x: 150, y: 60)
+            Circle()
+                .fill(Color.teal.opacity(0.16))
+                .frame(width: 320, height: 320)
+                .blur(radius: 80)
+                .offset(x: -90, y: 320)
+        }
         .ignoresSafeArea()
     }
 }
 
-/// 卡片容器，工具页共用。
+/// WinUI 窗口标题栏：应用图标 + 名称 + 窗口控制按钮（装饰）。
+struct WinUITitleBar: View {
+    var subtitle: String = "PhotoMeta · WinUI × Liquid Glass"
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "photo.on.rectangle.angled")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(winUIAccent, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("照片元信息")
+                    .font(.subheadline.weight(.semibold))
+                Text(subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            HStack(spacing: 18) {
+                Image(systemName: "minus")
+                Image(systemName: "square")
+                Image(systemName: "xmark")
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.black.opacity(0.06), lineWidth: 1)
+        )
+    }
+}
+
+/// WinUI SettingsCard 风格卡片：亚克力材质、8pt 圆角、细描边，工具页共用。
 struct SectionCard<Content: View>: View {
     let title: String
     let icon: String
@@ -253,12 +315,26 @@ struct SectionCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(title, systemImage: icon)
-                .font(.headline)
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(winUIAccent)
+                    .frame(width: 30, height: 30)
+                    .background(winUIAccent.opacity(0.10),
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Text(title)
+                    .font(.headline)
+                Spacer()
+            }
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(16)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.black.opacity(0.07), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.05), radius: 6, y: 2)
     }
 }

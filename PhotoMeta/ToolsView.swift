@@ -13,7 +13,8 @@ struct ToolsView: View {
             ZStack {
                 GlassBackground()
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 14) {
+                        WinUITitleBar()
                         toolGroup(title: "照片处理", icon: "photo.stack", tools: [
                             ("调色盘解锁", "paintpalette.fill", "改成 iPhone 16/17/18 机型并转 HEIC，尝试开启摄影风格调色盘", AnyView(PaletteUnlockView())),
                             ("隐私清理", "eye.slash", "批量移除 GPS 或全部元信息", AnyView(PrivacyCleanView())),

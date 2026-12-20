@@ -30,6 +30,7 @@ struct ContentView: View {
         }
         .tabViewSearchActivation(.searchTabSelection)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .tint(winUIAccent)
         .environmentObject(editorState)
         .environmentObject(presetStore)
     }
@@ -171,7 +172,8 @@ struct EditorView: View {
             ZStack {
                 GlassBackground()
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 14) {
+                        WinUITitleBar()
                         previewCard
                         if !imageDatas.isEmpty {
                             deviceSection

@@ -14,7 +14,8 @@ struct CollectionsView: View {
             ZStack {
                 GlassBackground()
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 14) {
+                        WinUITitleBar()
                         myPresetsSection
                         deviceSection
                         placeSection
@@ -243,7 +244,8 @@ struct SearchView: View {
             ZStack {
                 GlassBackground()
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 14) {
+                        WinUITitleBar()
                         let matchedFunctions = functions.filter { matches($0.name) }
                         if !matchedFunctions.isEmpty {
                             SectionCard(title: "功能", icon: "square.grid.2x2") {
