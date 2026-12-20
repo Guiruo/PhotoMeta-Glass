@@ -5,27 +5,35 @@ import CoreLocation
 import MapKit
 import UIKit
 
-// MARK: - 机型预设
+// MARK: - 根界面：液态玻璃底栏（图库 / 精选集 / 工具箱 + 独立搜索圆钮）
 
-struct DevicePreset: Identifiable, Equatable {
-    let id = UUID()
-    let name: String
-    let make: String
-    let model: String
-    let lensModel: String
+struct ContentView: View {
+    @StateObject private var editorState = EditorState()
+    @StateObject private var presetStore = PresetStore()
+
+    var body: some View {
+        TabView(selection: $editorState.selectedTab) {
+            Tab("图库", systemImage: "photo.on.rectangle.angled", value: 0) {
+                EditorView()
+            }
+            Tab("精选集", systemImage: "rectangle.stack.fill", value: 1) {
+                CollectionsView()
+            }
+            Tab("工具箱", systemImage: "wrench.and.screwdriver.fill", value: 2) {
+                ToolsView()
+            }
+            Tab(value: 3, role: .search) {
+                SearchView()
+            } label: {
+                Label("搜索", systemImage: "magnifyingglass")
+            }
+        }
+        .tabViewSearchActivation(.searchTabSelection)
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .environmentObject(editorState)
+        .environmentObject(presetStore)
+    }
 }
-
-let devicePresets: [DevicePreset] = [
-    DevicePreset(name: "iPhone 13 Pro", make: "Apple", model: "iPhone 13 Pro",
-                 lensModel: "iPhone 13 Pro back triple camera 5.7mm f/1.5"),
-    DevicePreset(name: "iPhone 16 Pro Max", make: "Apple", model: "iPhone 16 Pro Max",
-                 lensModel: "iPhone 16 Pro Max back triple camera 6.765mm f/1.78"),
-    DevicePreset(name: "iPhone 15", make: "Apple", model: "iPhone 15",
-                 lensModel: "iPhone 15 back dual camera 5.96mm f/1.6"),
-    DevicePreset(name: "Canon EOS R5", make: "Canon", model: "Canon EOS R5", lensModel: ""),
-    DevicePreset(name: "Sony A7 IV", make: "SONY", model: "ILCE-7M4", lensModel: ""),
-    DevicePreset(name: "Nikon Z6 II", make: "NIKON CORPORATION", model: "NIKON Z 6_2", lensModel: "")
-]
 
 // MARK: - 当前位置
 
@@ -71,18 +79,6 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     }
 }
 
-// MARK: - 分享面板
-
-struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
-}
-
 // MARK: - 地图选点
 
 struct LocationPickerView: View {
@@ -120,21 +116,12 @@ struct LocationPickerView: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                if let selected {
-                    Text(String(format: "%.6f, %.6f", selected.latitude, selected.longitude))
-                        .font(.footnote.monospacedDigit())
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .glassEffect(.regular, in: .capsule)
-                        .padding(.bottom, 24)
-                } else {
-                    Text("点按地图选择拍摄地点")
-                        .font(.footnote)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .glassEffect(.regular, in: .capsule)
-                        .padding(.bottom, 24)
-                }
+                Text(selected.map { String(format: "%.6f, %.6f", $0.latitude, $0.longitude) } ?? "点按地图选择拍摄地点")
+                    .font(.footnote.monospacedDigit())
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.bottom, 24)
             }
             .navigationTitle("选择地点")
             .navigationBarTitleDisplayMode(.inline)
@@ -157,39 +144,41 @@ struct LocationPickerView: View {
     }
 }
 
-// MARK: - 主界面
+// MARK: - 图库：元信息编辑（支持批量）
 
-struct ContentView: View {
-    @State private var pickerItem: PhotosPickerItem?
-    @State private var imageData: Data?
-    @State private var uiImage: UIImage?
-    @State private var meta = PhotoMetadata()
+struct EditorView: View {
+    @EnvironmentObject private var state: EditorState
+    @EnvironmentObject private var presetStore: PresetStore
+
+    @State private var pickerItems: [PhotosPickerItem] = []
+    @State private var imageDatas: [Data] = []
     @State private var selectedPreset: DevicePreset?
     @State private var showMap = false
     @State private var showShare = false
-    @State private var shareURL: URL?
+    @State private var shareURLs: [URL] = []
     @State private var isSaving = false
     @State private var alertMessage: String?
+    @State private var exifFilter = ""
     @StateObject private var locationManager = LocationManager()
+
+    private var meta: Binding<PhotoMetadata> { $state.meta }
+    private var firstImage: UIImage? {
+        imageDatas.first.flatMap { UIImage(data: $0) }
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
-                LinearGradient(
-                    colors: [Color.blue.opacity(0.18), Color.pink.opacity(0.14), Color.teal.opacity(0.16)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .ignoresSafeArea()
-
+                GlassBackground()
                 ScrollView {
                     VStack(spacing: 18) {
                         previewCard
-                        if imageData != nil {
+                        if !imageDatas.isEmpty {
                             deviceSection
                             timeSection
                             locationSection
                             extraSection
+                            exifSection
                             dangerSection
                         } else {
                             hintCard
@@ -197,38 +186,34 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
-                    .padding(.bottom, 96)
+                    .padding(.bottom, 110)
                 }
             }
-            .navigationTitle("照片元信息")
+            .navigationTitle("图库")
             .safeAreaInset(edge: .bottom) {
-                if imageData != nil {
-                    bottomBar
-                }
+                if !imageDatas.isEmpty { bottomBar }
             }
-            .onChange(of: pickerItem) { _, newItem in
-                guard let newItem else { return }
-                Task { await load(item: newItem) }
+            .onChange(of: pickerItems) { _, newItems in
+                guard !newItems.isEmpty else { return }
+                Task { await load(items: newItems) }
             }
             .onReceive(locationManager.$coordinate) { coordinate in
                 guard let coordinate else { return }
-                meta.hasGPS = true
-                meta.latitude = String(format: "%.6f", coordinate.latitude)
-                meta.longitude = String(format: "%.6f", coordinate.longitude)
+                state.meta.hasGPS = true
+                state.meta.latitude = String(format: "%.6f", coordinate.latitude)
+                state.meta.longitude = String(format: "%.6f", coordinate.longitude)
                 if let altitude = locationManager.altitude {
-                    meta.altitude = String(format: "%.1f", altitude)
+                    state.meta.altitude = String(format: "%.1f", altitude)
                 }
             }
             .onReceive(locationManager.$errorMessage) { message in
                 if let message { alertMessage = message }
             }
             .sheet(isPresented: $showMap) {
-                LocationPickerView(latitude: $meta.latitude, longitude: $meta.longitude)
+                LocationPickerView(latitude: meta.latitude, longitude: meta.longitude)
             }
             .sheet(isPresented: $showShare) {
-                if let shareURL {
-                    ShareSheet(items: [shareURL])
-                }
+                if !shareURLs.isEmpty { ShareSheet(items: shareURLs) }
             }
             .alert("提示", isPresented: Binding(
                 get: { alertMessage != nil },
@@ -245,19 +230,28 @@ struct ContentView: View {
 
     private var previewCard: some View {
         ZStack(alignment: .bottomTrailing) {
-            if let uiImage {
-                Image(uiImage: uiImage)
+            if let firstImage {
+                Image(uiImage: firstImage)
                     .resizable()
                     .scaledToFill()
                     .frame(height: 280)
                     .frame(maxWidth: .infinity)
                     .clipped()
+                if imageDatas.count > 1 {
+                    Text("已选 \(imageDatas.count) 张，将批量应用")
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .glassEffect(.regular, in: .capsule)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(14)
+                }
             } else {
                 VStack(spacing: 14) {
                     Image(systemName: "photo.badge.gearshape")
                         .font(.system(size: 52, weight: .light))
                         .foregroundStyle(.secondary)
-                    Text("选择一张照片，修改它的机型、时间和地点")
+                    Text("选择照片，修改机型、时间和地点\n可以一次选多张批量处理")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -267,8 +261,8 @@ struct ContentView: View {
                 .background(.ultraThinMaterial)
             }
 
-            PhotosPicker(selection: $pickerItem, matching: .images) {
-                Label(uiImage == nil ? "选择照片" : "换一张", systemImage: "photo.on.rectangle")
+            PhotosPicker(selection: $pickerItems, maxSelectionCount: 50, matching: .images) {
+                Label(firstImage == nil ? "选择照片" : "换一批", systemImage: "photo.on.rectangle")
                     .font(.headline)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
@@ -281,30 +275,25 @@ struct ContentView: View {
     }
 
     private var hintCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("说明", systemImage: "info.circle")
-                .font(.headline)
-            Text("原照片不会被改动。修改后会生成一张带新元信息的新照片，保存到相册或分享为文件。JPEG、HEIC 效果最好；PNG 对机型和地点信息的支持有限。")
+        SectionCard(title: "说明", icon: "info.circle") {
+            Text("原照片不会被改动。修改后生成带新元信息的新照片，保存到相册或分享为文件。JPEG、HEIC 效果最好；PNG 对机型和地点信息支持有限。更多玩法在底部「工具箱」和「精选集」里。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     // MARK: 机型
 
     private var deviceSection: some View {
-        sectionCard(title: "拍摄设备", icon: "camera") {
+        SectionCard(title: "拍摄设备", icon: "camera") {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(devicePresets) { preset in
                         Button(preset.name) {
                             selectedPreset = preset
-                            meta.make = preset.make
-                            meta.model = preset.model
-                            meta.lensModel = preset.lensModel
+                            state.meta.make = preset.make
+                            state.meta.model = preset.model
+                            state.meta.lensModel = preset.lensModel
                         }
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 14)
@@ -319,29 +308,33 @@ struct ContentView: View {
                 }
                 .padding(.vertical, 2)
             }
-            fieldRow("厂商", text: $meta.make, placeholder: "如 Apple")
-            fieldRow("机型", text: $meta.model, placeholder: "如 iPhone 13 Pro")
-            fieldRow("镜头", text: $meta.lensModel, placeholder: "可留空")
-            fieldRow("软件", text: $meta.software, placeholder: "如 27.2.1，可留空")
+            fieldRow("厂商", text: meta.make, placeholder: "如 Apple")
+            fieldRow("机型", text: meta.model, placeholder: "如 iPhone 13 Pro")
+            fieldRow("镜头", text: meta.lensModel, placeholder: "可留空")
+            fieldRow("软件", text: meta.software, placeholder: "如 27.2.1，可留空")
         }
     }
 
     // MARK: 时间
 
     private var timeSection: some View {
-        sectionCard(title: "拍摄时间", icon: "clock") {
-            Toggle("写入拍摄时间", isOn: $meta.hasDate)
-            DatePicker("时间", selection: $meta.date, displayedComponents: [.date, .hourAndMinute])
-                .disabled(!meta.hasDate)
-                .opacity(meta.hasDate ? 1 : 0.45)
+        SectionCard(title: "拍摄时间", icon: "clock") {
+            Toggle("写入拍摄时间", isOn: meta.hasDate)
+            DatePicker("时间", selection: meta.date, displayedComponents: [.date, .hourAndMinute])
+                .disabled(!state.meta.hasDate)
+                .opacity(state.meta.hasDate ? 1 : 0.45)
             HStack(spacing: 10) {
                 Button("现在") {
-                    meta.date = Date()
-                    meta.hasDate = true
+                    state.meta.date = Date()
+                    state.meta.hasDate = true
                 }
                 Button("昨天此时") {
-                    meta.date = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
-                    meta.hasDate = true
+                    state.meta.date = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+                    state.meta.hasDate = true
+                }
+                Button("一年前") {
+                    state.meta.date = Calendar.current.date(byAdding: .year, value: -1, to: Date()) ?? Date()
+                    state.meta.hasDate = true
                 }
             }
             .buttonStyle(.glass)
@@ -352,12 +345,12 @@ struct ContentView: View {
     // MARK: 地点
 
     private var locationSection: some View {
-        sectionCard(title: "拍摄地点", icon: "mappin.and.ellipse") {
-            Toggle("写入 GPS 地点", isOn: $meta.hasGPS)
-            if meta.hasGPS {
-                fieldRow("纬度", text: $meta.latitude, placeholder: "如 31.050000", keyboard: .numbersAndPunctuation)
-                fieldRow("经度", text: $meta.longitude, placeholder: "如 118.570000", keyboard: .numbersAndPunctuation)
-                fieldRow("海拔（米）", text: $meta.altitude, placeholder: "可留空", keyboard: .numbersAndPunctuation)
+        SectionCard(title: "拍摄地点", icon: "mappin.and.ellipse") {
+            Toggle("写入 GPS 地点", isOn: meta.hasGPS)
+            if state.meta.hasGPS {
+                fieldRow("纬度", text: meta.latitude, placeholder: "如 31.050000", keyboard: .numbersAndPunctuation)
+                fieldRow("经度", text: meta.longitude, placeholder: "如 118.570000", keyboard: .numbersAndPunctuation)
+                fieldRow("海拔（米）", text: meta.altitude, placeholder: "可留空", keyboard: .numbersAndPunctuation)
                 HStack(spacing: 10) {
                     Button {
                         locationManager.requestCurrentLocation()
@@ -372,6 +365,22 @@ struct ContentView: View {
                 }
                 .buttonStyle(.glass)
                 .font(.subheadline)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(placePresets) { place in
+                            Button(place.name) {
+                                state.meta.hasGPS = true
+                                state.meta.latitude = String(format: "%.6f", place.latitude)
+                                state.meta.longitude = String(format: "%.6f", place.longitude)
+                            }
+                            .font(.footnote.weight(.medium))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
                 Text("南纬、西经填负数。关闭上面的开关，导出时将移除照片里的 GPS 信息。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -379,20 +388,60 @@ struct ContentView: View {
         }
     }
 
-    // MARK: 其他
+    // MARK: 其他与 EXIF
 
     private var extraSection: some View {
-        sectionCard(title: "其他信息", icon: "text.alignleft") {
-            fieldRow("图片说明", text: $meta.imageDescription, placeholder: "可留空")
-            fieldRow("作者", text: $meta.artist, placeholder: "可留空")
+        SectionCard(title: "其他信息", icon: "text.alignleft") {
+            fieldRow("图片说明", text: meta.imageDescription, placeholder: "可留空")
+            fieldRow("作者", text: meta.artist, placeholder: "可留空")
+        }
+    }
+
+    private var exifSection: some View {
+        SectionCard(title: "全部元信息（第一张）", icon: "list.bullet.rectangle") {
+            TextField("搜索字段，如 GPS、Model", text: $exifFilter)
+                .font(.subheadline)
+                .padding(10)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            let rows = exifRows
+            if rows.isEmpty {
+                Text("这张照片没有可读的元信息。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(rows, id: \.key) { row in
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(row.key)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .frame(width: 150, alignment: .leading)
+                        Text(row.value)
+                            .font(.caption.monospaced())
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+        }
+    }
+
+    private var exifRows: [(key: String, value: String)] {
+        guard let first = imageDatas.first else { return [] }
+        let all = MetadataService.allProperties(from: first)
+        guard !exifFilter.isEmpty else { return all }
+        return all.filter {
+            $0.key.localizedCaseInsensitiveContains(exifFilter)
+                || $0.value.localizedCaseInsensitiveContains(exifFilter)
         }
     }
 
     private var dangerSection: some View {
         HStack(spacing: 10) {
             Button {
-                if let imageData {
-                    meta = MetadataService.read(from: imageData)
+                if let first = imageDatas.first {
+                    state.meta = MetadataService.read(from: first)
                     selectedPreset = nil
                 }
             } label: {
@@ -403,7 +452,7 @@ struct ContentView: View {
             .buttonStyle(.glass)
 
             Button(role: .destructive) {
-                meta = PhotoMetadata()
+                state.meta = PhotoMetadata()
                 selectedPreset = nil
             } label: {
                 Label("清空全部信息", systemImage: "trash")
@@ -431,14 +480,15 @@ struct ContentView: View {
                 .glassEffect(.regular.interactive(), in: .capsule)
 
                 Button {
-                    Task { await saveToPhotos() }
+                    Task { await saveAll() }
                 } label: {
                     if isSaving {
                         ProgressView()
                             .padding(.horizontal, 26)
                             .padding(.vertical, 14)
                     } else {
-                        Label("保存到相册", systemImage: "square.and.arrow.down")
+                        Label(imageDatas.count > 1 ? "保存 \(imageDatas.count) 张" : "保存到相册",
+                              systemImage: "square.and.arrow.down")
                             .font(.headline)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 14)
@@ -447,25 +497,8 @@ struct ContentView: View {
                 .glassEffect(.regular.tint(.blue).interactive(), in: .capsule)
                 .disabled(isSaving)
             }
-            .padding(.bottom, 10)
+            .padding(.bottom, 6)
         }
-    }
-
-    // MARK: 通用组件
-
-    private func sectionCard<Content: View>(
-        title: String,
-        icon: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label(title, systemImage: icon)
-                .font(.headline)
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func fieldRow(
@@ -490,64 +523,56 @@ struct ContentView: View {
 
     // MARK: 逻辑
 
-    private func load(item: PhotosPickerItem) async {
-        do {
-            guard let data = try await item.loadTransferable(type: Data.self) else {
-                alertMessage = "读取照片失败，请换一张试试。"
-                return
+    private func load(items: [PhotosPickerItem]) async {
+        var datas: [Data] = []
+        for item in items {
+            if let data = try? await item.loadTransferable(type: Data.self) {
+                datas.append(data)
             }
-            imageData = data
-            uiImage = UIImage(data: data)
-            meta = MetadataService.read(from: data)
-            selectedPreset = nil
-        } catch {
-            alertMessage = "读取照片失败：\(error.localizedDescription)"
         }
+        guard !datas.isEmpty else {
+            alertMessage = "读取照片失败，请换一批试试。"
+            return
+        }
+        imageDatas = datas
+        state.meta = MetadataService.read(from: datas[0])
+        selectedPreset = nil
     }
 
-    private func makeOutputData() throws -> Data {
-        guard let imageData else { throw MetadataError.unreadableImage }
-        return try MetadataService.write(meta, into: imageData)
+    private func makeOutputs() throws -> [Data] {
+        try imageDatas.map { try MetadataService.write(state.meta, into: $0) }
     }
 
     private func exportToShare() {
         do {
-            let data = try makeOutputData()
-            let ext = imageData.map { MetadataService.fileExtension(for: $0) } ?? "jpg"
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("PhotoMeta-\(Int(Date().timeIntervalSince1970)).\(ext)")
-            try data.write(to: url, options: .atomic)
-            shareURL = url
+            let outputs = try makeOutputs()
+            var urls: [URL] = []
+            for (index, data) in outputs.enumerated() {
+                let ext = MetadataService.fileExtension(for: imageDatas[index])
+                let url = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("PhotoMeta-\(Int(Date().timeIntervalSince1970))-\(index).\(ext)")
+                try data.write(to: url, options: .atomic)
+                urls.append(url)
+            }
+            shareURLs = urls
             showShare = true
         } catch {
             alertMessage = error.localizedDescription
         }
     }
 
-    private func saveToPhotos() async {
+    private func saveAll() async {
         isSaving = true
         defer { isSaving = false }
         do {
-            let data = try makeOutputData()
-            let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-            guard status == .authorized || status == .limited else {
-                alertMessage = "没有相册写入权限，请在系统设置里允许本应用添加照片。"
-                return
+            let outputs = try makeOutputs()
+            for data in outputs {
+                try await PhotoSaver.save(data, meta: state.meta)
             }
-            let currentMeta = meta
-            try await PHPhotoLibrary.shared().performChanges {
-                let request = PHAssetCreationRequest.forAsset()
-                request.addResource(with: .photo, data: data, options: nil)
-                if currentMeta.hasDate {
-                    request.creationDate = currentMeta.date
-                }
-                if currentMeta.hasGPS,
-                   let lat = Double(currentMeta.latitude),
-                   let lon = Double(currentMeta.longitude) {
-                    request.location = CLLocation(latitude: lat, longitude: lon)
-                }
-            }
-            alertMessage = "已保存到相册，新照片的机型、时间和地点已按你的修改写入。"
+            presetStore.addHistory("保存 \(outputs.count) 张 · \(state.meta.model.isEmpty ? "未设机型" : state.meta.model)\(state.meta.hasGPS ? " · 带地点" : "")")
+            alertMessage = outputs.count > 1
+                ? "已保存 \(outputs.count) 张到相册，机型、时间和地点已按你的修改写入。"
+                : "已保存到相册，新照片的机型、时间和地点已按你的修改写入。"
         } catch {
             alertMessage = error.localizedDescription
         }

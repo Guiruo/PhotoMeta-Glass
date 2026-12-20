@@ -1,9 +1,10 @@
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import UIKit
 
 /// 照片元信息的可编辑字段。
-struct PhotoMetadata: Equatable {
+struct PhotoMetadata: Equatable, Codable {
     var make: String = ""            // 厂商，如 Apple
     var model: String = ""           // 机型，如 iPhone 13 Pro
     var lensModel: String = ""       // 镜头型号
@@ -156,6 +157,59 @@ enum MetadataService {
         }
         // AddImageFromSource 尽量原样拷贝压缩数据，只换元信息，不重新压缩画质。
         CGImageDestinationAddImageFromSource(destination, source, 0, props as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else {
+            throw MetadataError.writeFailed
+        }
+        return output as Data
+    }
+
+    /// 全部元信息平铺成键值对，供 EXIF 查看器展示。
+    static func allProperties(from data: Data) -> [(key: String, value: String)] {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] else {
+            return []
+        }
+        var rows: [(key: String, value: String)] = []
+        func walk(_ dict: [String: Any], prefix: String) {
+            for key in dict.keys.sorted() {
+                let value = dict[key]!
+                let fullKey = prefix.isEmpty ? key : "\(prefix).\(key)"
+                if let sub = value as? [String: Any] {
+                    walk(sub, prefix: fullKey)
+                } else if let array = value as? [Any] {
+                    rows.append((fullKey, array.map { "\($0)" }.joined(separator: ", ")))
+                } else {
+                    rows.append((fullKey, "\(value)"))
+                }
+            }
+        }
+        walk(props, prefix: "")
+        return rows
+    }
+
+    /// 转格式 / 压缩 / 缩放。format 为 UTType 标识，如 public.jpeg、public.heic、public.png。
+    static func convert(_ data: Data, format: String, quality: Double, maxDimension: Int) throws -> Data {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            throw MetadataError.unreadableImage
+        }
+        var cgImage = image
+        if maxDimension > 0, max(image.width, image.height) > maxDimension {
+            let scale = Double(maxDimension) / Double(max(image.width, image.height))
+            let width = max(1, Int(Double(image.width) * scale))
+            let height = max(1, Int(Double(image.height) * scale))
+            let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height))
+            let resized = renderer.image { _ in
+                UIImage(cgImage: image).draw(in: CGRect(x: 0, y: 0, width: width, height: height))
+            }
+            if let resizedCG = resized.cgImage { cgImage = resizedCG }
+        }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, format as CFString, 1, nil) else {
+            throw MetadataError.writeFailed
+        }
+        let options: [String: Any] = [kCGImageDestinationLossyCompressionQuality as String: quality]
+        CGImageDestinationAddImage(destination, cgImage, options as CFDictionary)
         guard CGImageDestinationFinalize(destination) else {
             throw MetadataError.writeFailed
         }
