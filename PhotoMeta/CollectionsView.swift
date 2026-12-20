@@ -220,6 +220,7 @@ struct SearchView: View {
         ("全部元信息查看", "list.bullet.rectangle", 0),
         ("我的预设", "star", 1),
         ("编辑历史", "clock.arrow.circlepath", 1),
+        ("调色盘解锁", "paintpalette.fill", 2),
         ("隐私清理", "eye.slash", 2),
         ("转格式 / 压缩", "arrow.triangle.2.circlepath", 2),
         ("旋转 / 翻转", "rotate.right", 2),

@@ -15,6 +15,7 @@ struct ToolsView: View {
                 ScrollView {
                     VStack(spacing: 18) {
                         toolGroup(title: "照片处理", icon: "photo.stack", tools: [
+                            ("调色盘解锁", "paintpalette.fill", "改成 iPhone 16/17/18 机型并转 HEIC，尝试开启摄影风格调色盘", AnyView(PaletteUnlockView())),
                             ("隐私清理", "eye.slash", "批量移除 GPS 或全部元信息", AnyView(PrivacyCleanView())),
                             ("转格式 / 压缩", "arrow.triangle.2.circlepath", "JPEG、HEIC、PNG 互转与缩放", AnyView(ConvertView())),
                             ("旋转 / 翻转", "rotate.right", "旋转 90°、水平或垂直翻转", AnyView(TransformView())),
@@ -924,6 +925,126 @@ struct TextToolsView: View {
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
             }
+        }
+    }
+}
+
+
+// MARK: - 调色盘解锁（摄影风格）
+
+struct PaletteUnlockView: View {
+    @EnvironmentObject private var presetStore: PresetStore
+    @State private var items: [PhotosPickerItem] = []
+    @State private var datas: [Data] = []
+    @State private var targetIndex = 0
+    @State private var keepDate = true
+    @State private var keepGPS = true
+    @State private var isSaving = false
+    @State private var alertMessage: String?
+
+    private let targets: [(name: String, model: String, lens: String, note: String)] = [
+        ("iPhone 16 Pro Max", "iPhone 16 Pro Max",
+         "iPhone 16 Pro Max back triple camera 6.765mm f/1.78", "摄影风格 2 代，调色盘最稳妥的选择"),
+        ("iPhone 16 Pro", "iPhone 16 Pro",
+         "iPhone 16 Pro back triple camera 6.765mm f/1.78", "摄影风格 2 代"),
+        ("iPhone 16", "iPhone 16",
+         "iPhone 16 back dual camera 5.96mm f/1.6", "摄影风格 2 代"),
+        ("iPhone 17 Pro Max", "iPhone 17 Pro Max",
+         "iPhone 17 Pro Max back triple camera 6.765mm f/1.78", "摄影风格 2 代"),
+        ("iPhone 18 Pro", "iPhone 18 Pro",
+         "iPhone 18 Pro back triple camera 6.765mm f/1.78", "摄影风格 3 代，带质感/颗粒（实验）")
+    ]
+
+    var body: some View {
+        ToolPage(title: "调色盘解锁") {
+            SectionCard(title: "原理", icon: "paintpalette.fill") {
+                Text("照片 App 是否显示摄影风格「调色盘」，主要看照片是不是 iPhone 16 及更新机型以「高效」格式拍的。这个工具把照片转成 HEIC，并把机型、镜头、软件版本改成目标机型，补齐这两项判定条件；拍摄时写入的风格语义数据没法伪造，所以是尝试解锁，保存后去相册点「编辑」看有没有出现「风格」，以实测为准。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            SectionCard(title: "选择照片", icon: "photo.on.rectangle") {
+                if !datas.isEmpty {
+                    Text("已选 \(datas.count) 张")
+                        .font(.subheadline.weight(.semibold))
+                }
+                PhotosPicker(selection: $items, maxSelectionCount: 50, matching: .images) {
+                    Label(datas.isEmpty ? "选择照片（可多选）" : "换一批", systemImage: "photo.on.rectangle")
+                        .font(.headline)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.glassProminent)
+                .frame(maxWidth: .infinity)
+            }
+            SectionCard(title: "伪装成", icon: "iphone") {
+                Picker("目标机型", selection: $targetIndex) {
+                    ForEach(Array(targets.enumerated()), id: \.offset) { index, target in
+                        Text(target.name).tag(index)
+                    }
+                }
+                .pickerStyle(.menu)
+                Text(targets[targetIndex].note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Toggle("保留原拍摄时间", isOn: $keepDate)
+                Toggle("保留原 GPS 地点", isOn: $keepGPS)
+                Button {
+                    Task { await unlockAndSave() }
+                } label: {
+                    Label(isSaving ? "处理中…" : "解锁并保存到相册", systemImage: "lock.open.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                }
+                .buttonStyle(.glassProminent)
+                .disabled(datas.isEmpty || isSaving)
+            }
+        }
+        .onChange(of: items) { _, newItems in
+            guard !newItems.isEmpty else { return }
+            Task {
+                var loaded: [Data] = []
+                for item in newItems {
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        loaded.append(data)
+                    }
+                }
+                datas = loaded
+            }
+        }
+        .alert("提示", isPresented: Binding(
+            get: { alertMessage != nil },
+            set: { if !$0 { alertMessage = nil } }
+        )) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(alertMessage ?? "")
+        }
+    }
+
+    private func unlockAndSave() async {
+        isSaving = true
+        defer { isSaving = false }
+        let target = targets[targetIndex]
+        do {
+            for data in datas {
+                var meta = MetadataService.read(from: data)
+                meta.make = "Apple"
+                meta.model = target.model
+                meta.lensModel = target.lens
+                meta.software = "27.2.1"
+                if !keepDate { meta.hasDate = false }
+                if !keepGPS { meta.hasGPS = false }
+                // 先转 HEIC（高效格式是判定条件之一），再写入伪装后的元信息
+                let heic = try MetadataService.convert(data, format: "public.heic",
+                                                       quality: 0.95, maxDimension: 0)
+                let output = try MetadataService.write(meta, into: heic)
+                try await PhotoSaver.save(output, meta: meta)
+            }
+            presetStore.addHistory("调色盘解锁 \(datas.count) 张 · 伪装 \(target.name)")
+            alertMessage = "已保存 \(datas.count) 张到相册。去照片 App 打开新照片点「编辑」，看有没有出现「风格 / 调色盘」；没有的话换个目标机型再试，或发截图给我看。"
+        } catch {
+            alertMessage = error.localizedDescription
         }
     }
 }
