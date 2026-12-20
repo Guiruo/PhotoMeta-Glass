@@ -1,0 +1,66 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate app icon
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 tools/make_icon.py
+
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild build \
+            -project PhotoMeta.xcodeproj \
+            -scheme PhotoMeta \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package IPA
+        run: |
+          APP_PATH=$(find build/DerivedData/Build/Products -maxdepth 2 -name 'PhotoMeta.app' | head -n 1)
+          echo "App: $APP_PATH"
+          test -n "$APP_PATH"
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build && zip -qry PhotoMeta-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhotoMeta-unsigned-ipa
+          path: build/PhotoMeta-unsigned.ipa
+          retention-days: 30
+
+      - name: Publish IPA to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ipa-${{ github.run_number }}"
+          gh release create "$TAG" build/PhotoMeta-unsigned.ipa \
+            --title "PhotoMeta unsigned IPA (build ${{ github.run_number }})" \
+            --notes "Unsigned IPA. Import into LiveContainer as a guest app, or sign with SideStore." \
+            || gh release upload "$TAG" build/PhotoMeta-unsigned.ipa --clobber
