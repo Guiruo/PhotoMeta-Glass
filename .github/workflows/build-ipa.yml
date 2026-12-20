@@ -14,11 +14,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Generate app icon
-        run: |
-          python3 -m pip install --quiet pillow
-          python3 tools/make_icon.py
-
       - name: Select newest Xcode
         run: |
           XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
