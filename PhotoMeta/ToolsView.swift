@@ -52,7 +52,7 @@ struct ToolsView: View {
                     tool.3
                 } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: tool.1)
+                        FluentIcon(name: tool.1)
                             .font(.title3)
                             .frame(width: 44, height: 44)
                             .glassEffect(.regular, in: .circle)
@@ -65,7 +65,7 @@ struct ToolsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Image(systemName: "chevron.right")
+                        FluentIcon(name: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
@@ -96,7 +96,7 @@ struct SingleImagePicker: View {
                     .foregroundStyle(.secondary)
             }
             PhotosPicker(selection: $item, matching: .images) {
-                Label(data == nil ? label : "换一张", systemImage: "photo.on.rectangle")
+                Label { Text(data == nil ? label : "换一张") } icon: { FluentIcon(name: "photo.on.rectangle") }
                     .font(.headline)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
@@ -152,7 +152,7 @@ struct PrivacyCleanView: View {
                         .font(.subheadline.weight(.semibold))
                 }
                 PhotosPicker(selection: $items, maxSelectionCount: 50, matching: .images) {
-                    Label(datas.isEmpty ? "选择照片（可多选）" : "换一批", systemImage: "photo.on.rectangle")
+                    Label { Text(datas.isEmpty ? "选择照片（可多选）" : "换一批") } icon: { FluentIcon(name: "photo.on.rectangle") }
                         .font(.headline)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 12)
@@ -174,7 +174,7 @@ struct PrivacyCleanView: View {
                 Button {
                     Task { await cleanAndSave() }
                 } label: {
-                    Label(isSaving ? "处理中…" : "清理并保存到相册", systemImage: "shield.lefthalf.filled")
+                    Label { Text(isSaving ? "处理中…" : "清理并保存到相册") } icon: { FluentIcon(name: "shield.lefthalf.filled") }
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -281,7 +281,7 @@ struct ConvertView: View {
                 Button {
                     convert()
                 } label: {
-                    Label("开始转换", systemImage: "arrow.triangle.2.circlepath")
+                    Label { Text("开始转换") } icon: { FluentIcon(name: "arrow.triangle.2.circlepath") }
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -417,7 +417,7 @@ struct WatermarkView: View {
                 Button {
                     render()
                 } label: {
-                    Label("生成水印图", systemImage: "wand.and.stars")
+                    Label { Text("生成水印图") } icon: { FluentIcon(name: "wand.and.stars") }
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -485,8 +485,7 @@ struct CollageView: View {
         ToolPage(title: "拼图") {
             SectionCard(title: "选择照片", icon: "rectangle.grid.3x3") {
                 PhotosPicker(selection: $items, maxSelectionCount: 9, matching: .images) {
-                    Label(images.isEmpty ? "选择照片（2–9 张）" : "换一批（已选 \(images.count) 张）",
-                          systemImage: "photo.on.rectangle")
+                    Label { Text(images.isEmpty ? "选择照片（2–9 张）" : "换一批（已选 \(images.count) 张）") } icon: { FluentIcon(name: "photo.on.rectangle") }
                         .font(.headline)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 12)
@@ -506,7 +505,7 @@ struct CollageView: View {
                 Button {
                     render()
                 } label: {
-                    Label("生成拼图", systemImage: "wand.and.stars")
+                    Label { Text("生成拼图") } icon: { FluentIcon(name: "wand.and.stars") }
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -609,7 +608,7 @@ struct PaletteView: View {
                                     .font(.footnote.monospacedDigit())
                                     .foregroundStyle(.secondary)
                                 if copied == entry.hex {
-                                    Image(systemName: "checkmark.circle.fill")
+                                    FluentIcon(name: "checkmark.circle.fill")
                                         .foregroundStyle(.green)
                                 }
                             }
@@ -681,7 +680,7 @@ struct QRGenerateView: View {
                 Button {
                     generate()
                 } label: {
-                    Label("生成二维码", systemImage: "qrcode")
+                    Label { Text("生成二维码") } icon: { FluentIcon(name: "qrcode") }
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -747,7 +746,7 @@ struct QRRecognizeView: View {
                                         .foregroundStyle(.primary)
                                         .multilineTextAlignment(.leading)
                                     Spacer()
-                                    Image(systemName: copied == result ? "checkmark.circle.fill" : "doc.on.doc")
+                                    FluentIcon(name: copied == result ? "checkmark.circle.fill" : "doc.on.doc")
                                         .foregroundStyle(copied == result ? .green : .secondary)
                                 }
                             }
@@ -805,7 +804,7 @@ struct HashView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                     Spacer()
-                    Image(systemName: copied == value ? "checkmark.circle.fill" : "doc.on.doc")
+                    FluentIcon(name: copied == value ? "checkmark.circle.fill" : "doc.on.doc")
                         .foregroundStyle(copied == value ? .green : .secondary)
                 }
                 Text(value)
@@ -867,7 +866,7 @@ struct CoordinateView: View {
                 Button {
                     UIPasteboard.general.string = decimalText
                 } label: {
-                    Label("复制十进制度", systemImage: "doc.on.doc")
+                    Label { Text("复制十进制度") } icon: { FluentIcon(name: "doc.on.doc") }
                 }
                 .buttonStyle(.glass)
                 .font(.subheadline)
@@ -918,7 +917,7 @@ struct TextToolsView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                     Spacer()
-                    Image(systemName: "doc.on.doc")
+                    FluentIcon(name: "doc.on.doc")
                         .foregroundStyle(.secondary)
                 }
                 Text(value.isEmpty ? "—" : value)
@@ -970,7 +969,7 @@ struct PaletteUnlockView: View {
                         .font(.subheadline.weight(.semibold))
                 }
                 PhotosPicker(selection: $items, maxSelectionCount: 50, matching: .images) {
-                    Label(datas.isEmpty ? "选择照片（可多选）" : "换一批", systemImage: "photo.on.rectangle")
+                    Label { Text(datas.isEmpty ? "选择照片（可多选）" : "换一批") } icon: { FluentIcon(name: "photo.on.rectangle") }
                         .font(.headline)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 12)
@@ -993,7 +992,7 @@ struct PaletteUnlockView: View {
                 Button {
                     Task { await unlockAndSave() }
                 } label: {
-                    Label(isSaving ? "处理中…" : "解锁并保存到相册", systemImage: "lock.open.fill")
+                    Label { Text(isSaving ? "处理中…" : "解锁并保存到相册") } icon: { FluentIcon(name: "lock.open.fill") }
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -1106,7 +1105,7 @@ struct StylePaletteView: View {
                         .foregroundStyle(.secondary)
                 }
                 PhotosPicker(selection: $item, matching: .images) {
-                    Label(original == nil ? "选择照片" : "换一张", systemImage: "photo.on.rectangle")
+                    Label { Text(original == nil ? "选择照片" : "换一张") } icon: { FluentIcon(name: "photo.on.rectangle") }
                         .font(.headline)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 12)
@@ -1161,7 +1160,7 @@ struct StylePaletteView: View {
                 Button {
                     Task { await save() }
                 } label: {
-                    Label(isSaving ? "保存中…" : "保存到相册", systemImage: "square.and.arrow.down")
+                    Label { Text(isSaving ? "保存中…" : "保存到相册") } icon: { FluentIcon(name: "square.and.arrow.down") }
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)

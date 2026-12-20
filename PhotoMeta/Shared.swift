@@ -167,7 +167,7 @@ struct SaveShareButtons: View {
                 Button {
                     exportToShare()
                 } label: {
-                    Label("分享文件", systemImage: "square.and.arrow.up")
+                    Label { Text("分享文件") } icon: { FluentIcon(name: "square.and.arrow.up") }
                         .font(.headline)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 14)
@@ -183,7 +183,7 @@ struct SaveShareButtons: View {
                             .padding(.horizontal, 26)
                             .padding(.vertical, 14)
                     } else {
-                        Label("保存到相册", systemImage: "square.and.arrow.down")
+                        Label { Text("保存到相册") } icon: { FluentIcon(name: "square.and.arrow.down") }
                             .font(.headline)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 14)
@@ -276,7 +276,7 @@ struct WinUITitleBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "photo.on.rectangle.angled")
+            FluentIcon(name: "photo.on.rectangle.angled")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
@@ -290,9 +290,9 @@ struct WinUITitleBar: View {
             }
             Spacer()
             HStack(spacing: 18) {
-                Image(systemName: "minus")
-                Image(systemName: "square")
-                Image(systemName: "xmark")
+                FluentIcon(name: "minus")
+                FluentIcon(name: "square")
+                FluentIcon(name: "xmark")
             }
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(.secondary)
@@ -316,7 +316,7 @@ struct SectionCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                Image(systemName: icon)
+                FluentIcon(name: icon)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(winUIAccent)
                     .frame(width: 30, height: 30)
@@ -336,5 +336,188 @@ struct SectionCard<Content: View>: View {
                 .strokeBorder(Color.black.opacity(0.07), lineWidth: 1)
         )
         .shadow(color: Color.black.opacity(0.05), radius: 6, y: 2)
+    }
+}
+
+// MARK: - WinUI / Fluent 风格图标（Segoe Fluent Icons 式线条图标，自绘矢量）
+
+struct FluentIcon: View {
+    let name: String
+    var size: CGFloat = 20
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = min(geo.size.width, geo.size.height) / 24
+            ZStack {
+                ForEach(Array(strokePaths.enumerated()), id: \.offset) { _, path in
+                    path.applying(CGAffineTransform(scaleX: scale, y: scale))
+                        .stroke(.foreground, style: StrokeStyle(
+                            lineWidth: 1.6 * scale, lineCap: .round, lineJoin: .round))
+                }
+                ForEach(Array(fillPaths.enumerated()), id: \.offset) { _, path in
+                    path.applying(CGAffineTransform(scaleX: scale, y: scale))
+                        .fill(.foreground)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+    }
+
+    // 24×24 坐标系下的路径构建工具
+    private func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat,
+                      _ r: CGFloat = 2) -> Path {
+        Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r)
+    }
+    private func circle(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+    }
+    private func line(_ points: [(CGFloat, CGFloat)], close: Bool = false) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: CGPoint(x: first.0, y: first.1))
+        for point in points.dropFirst() {
+            path.addLine(to: CGPoint(x: point.0, y: point.1))
+        }
+        if close { path.closeSubpath() }
+        return path
+    }
+    private func arc(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat,
+                     _ start: CGFloat, _ end: CGFloat) -> Path {
+        var path = Path()
+        path.addArc(center: CGPoint(x: cx, y: cy), radius: r,
+                    startAngle: .degrees(start), endAngle: .degrees(end),
+                    clockwise: false)
+        return path
+    }
+    private func starPath() -> Path {
+        var points: [(CGFloat, CGFloat)] = []
+        for i in 0..<10 {
+            let radius: CGFloat = i % 2 == 0 ? 9 : 3.8
+            let angle = -Double.pi / 2 + Double(i) * Double.pi / 5
+            points.append((12 + radius * CGFloat(cos(angle)),
+                           12 + radius * CGFloat(sin(angle))))
+        }
+        return line(points, close: true)
+    }
+
+    private var strokePaths: [Path] {
+        switch name {
+        case "camera", "camera.fill":
+            return [rect(3, 7, 18, 13, 2), line([(8, 7), (9.5, 4.5), (14.5, 4.5), (16, 7)]),
+                    circle(12, 13.5, 3.6)]
+        case "clock", "clock.arrow.circlepath":
+            return [circle(12, 12, 8.5), line([(12, 7.5), (12, 12), (15.5, 14)])]
+        case "mappin", "mappin.and.ellipse", "location", "location.fill", "location.circle":
+            return [line([(12, 21), (6.5, 14.5), (5, 10.5), (6.5, 5.5), (12, 3.5),
+                          (17.5, 5.5), (19, 10.5), (17.5, 14.5), (12, 21)], close: true),
+                    circle(12, 10, 2.6)]
+        case "star", "star.fill":
+            return [starPath()]
+        case "trash":
+            return [line([(4, 6.5), (20, 6.5)]), line([(9.5, 6.5), (9.5, 4), (14.5, 4), (14.5, 6.5)]),
+                    line([(6, 6.5), (7, 20), (17, 20), (18, 6.5)]),
+                    line([(10, 10), (10, 16.5)]), line([(14, 10), (14, 16.5)])]
+        case "photo", "photo.on.rectangle", "photo.on.rectangle.angled", "photo.stack",
+             "photo.badge.gearshape", "rectangle.stack.fill":
+            return [rect(3.5, 5, 17, 14, 2), circle(8.5, 10, 1.8),
+                    line([(3.5, 17), (9, 12), (13, 15.5), (16, 13), (20.5, 17)])]
+        case "paintpalette", "paintpalette.fill":
+            return [circle(12, 12, 8.5), circle(8, 9.5, 1.4), circle(12.5, 7.5, 1.4),
+                    circle(16, 10.5, 1.4), circle(15.5, 15.5, 2.2)]
+        case "qrcode", "viewfinder":
+            return [rect(4, 4, 6.5, 6.5, 1), rect(13.5, 4, 6.5, 6.5, 1),
+                    rect(4, 13.5, 6.5, 6.5, 1), line([(13.5, 13.5), (17, 13.5), (17, 17)]),
+                    line([(20, 17), (20, 20), (13.5, 20)])]
+        case "wrench.and.screwdriver", "wrench.and.screwdriver.fill":
+            return [arc(8.5, 8.5, 4.5, 40, 320), line([(11.5, 11.5), (20, 20)]),
+                    line([(16.5, 20), (20, 16.5)])]
+        case "textformat", "text.cursor", "text.badge.plus", "text.alignleft",
+             "text.magnifyingglass":
+            return [line([(5, 5), (19, 5)]), line([(12, 5), (12, 19)]),
+                    line([(8.5, 19), (15.5, 19)])]
+        case "slider.horizontal.3":
+            return [line([(4, 7), (20, 7)]), line([(4, 12), (20, 12)]),
+                    line([(4, 17), (20, 17)]), circle(9, 7, 2.2),
+                    circle(15, 12, 2.2), circle(8, 17, 2.2)]
+        case "rotate.right", "arrow.triangle.2.circlepath", "arrow.uturn.backward":
+            return [arc(12, 12, 7.5, -60, 240),
+                    line([(17.5, 3.5), (18.2, 8), (13.8, 7.2)])]
+        case "rectangle.grid.3x3", "square.grid.3x3.fill", "square.grid.2x2":
+            return [rect(4, 4, 7, 7, 1.5), rect(13, 4, 7, 7, 1.5),
+                    rect(4, 13, 7, 7, 1.5), rect(13, 13, 7, 7, 1.5)]
+        case "eye.slash":
+            return [line([(3, 12), (7, 6.5), (12, 5), (17, 6.5), (21, 12),
+                          (17, 17.5), (12, 19), (7, 17.5), (3, 12)], close: true),
+                    circle(12, 12, 3), line([(4, 20), (20, 4)])]
+        case "list.bullet.rectangle":
+            return [rect(3.5, 4.5, 17, 15, 2), line([(9, 9), (17, 9)]),
+                    line([(9, 13), (17, 13)]), line([(9, 17), (14, 17)])]
+        case "iphone":
+            return [rect(7, 3, 10, 18, 2.5), line([(10.5, 18), (13.5, 18)])]
+        case "info.circle":
+            return [circle(12, 12, 8.5), line([(12, 11), (12, 16.5)])]
+        case "doc.on.doc":
+            return [rect(8, 8, 12, 12, 2), line([(16, 8), (16, 5.5), (14.5, 4),
+                                                 (6, 4), (4.5, 5.5), (4.5, 15.5), (6, 17), (8, 17)])]
+        case "chevron.right":
+            return [line([(9, 5), (16, 12), (9, 19)])]
+        case "xmark":
+            return [line([(6, 6), (18, 18)]), line([(18, 6), (6, 18)])]
+        case "minus":
+            return [line([(5, 12), (19, 12)])]
+        case "square":
+            return [rect(5, 5, 14, 14, 1)]
+        case "checkmark.circle.fill":
+            return [circle(12, 12, 8.5), line([(8, 12.5), (11, 15.5), (16.5, 8.5)])]
+        case "magnifyingglass":
+            return [circle(10.5, 10.5, 6.5), line([(15.5, 15.5), (20.5, 20.5)])]
+        case "map":
+            return [line([(8, 4), (3.5, 6), (3.5, 20), (8, 18), (16, 20),
+                          (20.5, 18), (20.5, 4), (16, 6), (8, 4)], close: true),
+                    line([(8, 4), (8, 18)]), line([(16, 6), (16, 20)])]
+        case "lock.open.fill":
+            return [rect(5, 11, 14, 9.5, 2), arc(12, 11, 4.5, 180, 360),
+                    line([(16.5, 6.5), (16.5, 11)])]
+        case "square.and.arrow.down":
+            return [line([(12, 4), (12, 14)]), line([(7.5, 10), (12, 14.5), (16.5, 10)]),
+                    line([(4.5, 16), (4.5, 20), (19.5, 20), (19.5, 16)])]
+        case "square.and.arrow.up":
+            return [line([(12, 14), (12, 4)]), line([(7.5, 8), (12, 3.5), (16.5, 8)]),
+                    line([(4.5, 16), (4.5, 20), (19.5, 20), (19.5, 16)])]
+        case "plus.circle.fill":
+            return [circle(12, 12, 8.5), line([(12, 8), (12, 16)]),
+                    line([(8, 12), (16, 12)])]
+        case "shield.lefthalf.filled":
+            return [line([(12, 3.5), (19, 6), (19, 12), (16, 18), (12, 20.5),
+                          (8, 18), (5, 12), (5, 6), (12, 3.5)], close: true),
+                    line([(12, 3.5), (12, 20.5)])]
+        case "wand.and.stars":
+            return [line([(5, 19), (15, 9)]), line([(16, 3.5), (16, 7.5)]),
+                    line([(14, 5.5), (18, 5.5)]), line([(20, 10), (20, 13)]),
+                    line([(18.5, 11.5), (21.5, 11.5)])]
+        case "number":
+            return [line([(9.5, 4), (8, 20)]), line([(16, 4), (14.5, 20)]),
+                    line([(4.5, 9), (20, 9)]), line([(4, 15), (19.5, 15)])]
+        case "chevron.left.forwardslash.chevron.right":
+            return [line([(8, 6), (3.5, 12), (8, 18)]),
+                    line([(16, 6), (20.5, 12), (16, 18)]),
+                    line([(13.5, 4.5), (10.5, 19.5)])]
+        default:
+            return [rect(4.5, 4.5, 15, 15, 3), circle(12, 12, 3)]
+        }
+    }
+
+    private var fillPaths: [Path] {
+        switch name {
+        case "info.circle":
+            return [circle(12, 8, 1.3)]
+        case "lock.open.fill":
+            return [circle(12, 15.5, 1.6)]
+        case "qrcode", "viewfinder":
+            return [rect(6.2, 6.2, 2.1, 2.1, 0.5), rect(15.7, 6.2, 2.1, 2.1, 0.5),
+                    rect(6.2, 15.7, 2.1, 2.1, 0.5)]
+        default:
+            return []
+        }
     }
 }

@@ -70,7 +70,7 @@ struct CollectionsView: View {
                         Button(role: .destructive) {
                             presetStore.presets.removeAll { $0.id == preset.id }
                         } label: {
-                            Image(systemName: "trash")
+                            FluentIcon(name: "trash")
                         }
                         .buttonStyle(.glass)
                     }
@@ -80,7 +80,7 @@ struct CollectionsView: View {
                 presetName = state.meta.model.isEmpty ? "我的预设" : state.meta.model
                 showSavePreset = true
             } label: {
-                Label("把当前编辑存为预设", systemImage: "plus.circle.fill")
+                Label { Text("把当前编辑存为预设") } icon: { FluentIcon(name: "plus.circle.fill") }
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
@@ -99,7 +99,7 @@ struct CollectionsView: View {
                     state.selectedTab = 0
                 } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: "camera.fill")
+                        FluentIcon(name: "camera.fill")
                             .frame(width: 44, height: 44)
                             .glassEffect(.regular, in: .circle)
                         VStack(alignment: .leading, spacing: 2) {
@@ -111,7 +111,7 @@ struct CollectionsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Image(systemName: "chevron.right")
+                        FluentIcon(name: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
@@ -130,7 +130,7 @@ struct CollectionsView: View {
                     state.selectedTab = 0
                 } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: "mappin")
+                        FluentIcon(name: "mappin")
                             .frame(width: 44, height: 44)
                             .glassEffect(.regular, in: .circle)
                         VStack(alignment: .leading, spacing: 2) {
@@ -142,7 +142,7 @@ struct CollectionsView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Image(systemName: "chevron.right")
+                        FluentIcon(name: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.tertiary)
                     }
@@ -160,7 +160,7 @@ struct CollectionsView: View {
             } else {
                 ForEach(presetStore.history.prefix(20)) { entry in
                     HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "checkmark.circle.fill")
+                        FluentIcon(name: "checkmark.circle.fill")
                             .foregroundStyle(.green)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.summary)
@@ -175,7 +175,7 @@ struct CollectionsView: View {
                 Button(role: .destructive) {
                     presetStore.history = []
                 } label: {
-                    Label("清空历史", systemImage: "trash")
+                    Label { Text("清空历史") } icon: { FluentIcon(name: "trash") }
                 }
                 .buttonStyle(.glass)
                 .font(.subheadline)
@@ -254,14 +254,14 @@ struct SearchView: View {
                                         state.selectedTab = function.tab
                                     } label: {
                                         HStack(spacing: 14) {
-                                            Image(systemName: function.icon)
+                                            FluentIcon(name: function.icon)
                                                 .frame(width: 44, height: 44)
                                                 .glassEffect(.regular, in: .circle)
                                             Text(function.name)
                                                 .font(.subheadline.weight(.semibold))
                                                 .foregroundStyle(.primary)
                                             Spacer()
-                                            Image(systemName: "chevron.right")
+                                            FluentIcon(name: "chevron.right")
                                                 .font(.footnote.weight(.semibold))
                                                 .foregroundStyle(.tertiary)
                                         }
@@ -283,7 +283,7 @@ struct SearchView: View {
                                         state.selectedTab = 0
                                     } label: {
                                         HStack(spacing: 14) {
-                                            Image(systemName: "camera.fill")
+                                            FluentIcon(name: "camera.fill")
                                                 .frame(width: 44, height: 44)
                                                 .glassEffect(.regular, in: .circle)
                                             VStack(alignment: .leading, spacing: 2) {
@@ -312,7 +312,7 @@ struct SearchView: View {
                                         state.selectedTab = 0
                                     } label: {
                                         HStack(spacing: 14) {
-                                            Image(systemName: "mappin")
+                                            FluentIcon(name: "mappin")
                                                 .frame(width: 44, height: 44)
                                                 .glassEffect(.regular, in: .circle)
                                             Text(place.name)
@@ -334,7 +334,7 @@ struct SearchView: View {
                                         state.selectedTab = 0
                                     } label: {
                                         HStack(spacing: 14) {
-                                            Image(systemName: "star.fill")
+                                            FluentIcon(name: "star.fill")
                                                 .frame(width: 44, height: 44)
                                                 .glassEffect(.regular, in: .circle)
                                             Text(preset.name)

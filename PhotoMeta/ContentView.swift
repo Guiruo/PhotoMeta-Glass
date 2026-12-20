@@ -13,19 +13,25 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $editorState.selectedTab) {
-            Tab("图库", systemImage: "photo.on.rectangle.angled", value: 0) {
+            Tab(value: 0) {
                 EditorView()
+            } label: {
+                Label { Text("图库") } icon: { FluentIcon(name: "photo.on.rectangle.angled", size: 24) }
             }
-            Tab("精选集", systemImage: "rectangle.stack.fill", value: 1) {
+            Tab(value: 1) {
                 CollectionsView()
+            } label: {
+                Label { Text("精选集") } icon: { FluentIcon(name: "rectangle.stack.fill", size: 24) }
             }
-            Tab("工具箱", systemImage: "wrench.and.screwdriver.fill", value: 2) {
+            Tab(value: 2) {
                 ToolsView()
+            } label: {
+                Label { Text("工具箱") } icon: { FluentIcon(name: "wrench.and.screwdriver.fill", size: 24) }
             }
             Tab(value: 3, role: .search) {
                 SearchView()
             } label: {
-                Label("搜索", systemImage: "magnifyingglass")
+                Label { Text("搜索") } icon: { FluentIcon(name: "magnifyingglass") }
             }
         }
         .tabViewSearchActivation(.searchTabSelection)
@@ -250,7 +256,7 @@ struct EditorView: View {
                 }
             } else {
                 VStack(spacing: 14) {
-                    Image(systemName: "photo.badge.gearshape")
+                    FluentIcon(name: "photo.badge.gearshape")
                         .font(.system(size: 52, weight: .light))
                         .foregroundStyle(.secondary)
                     Text("选择照片，修改机型、时间和地点\n可以一次选多张批量处理")
@@ -264,7 +270,7 @@ struct EditorView: View {
             }
 
             PhotosPicker(selection: $pickerItems, maxSelectionCount: 50, matching: .images) {
-                Label(firstImage == nil ? "选择照片" : "换一批", systemImage: "photo.on.rectangle")
+                Label { Text(firstImage == nil ? "选择照片" : "换一批") } icon: { FluentIcon(name: "photo.on.rectangle") }
                     .font(.headline)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
@@ -357,12 +363,12 @@ struct EditorView: View {
                     Button {
                         locationManager.requestCurrentLocation()
                     } label: {
-                        Label("当前位置", systemImage: "location.fill")
+                        Label { Text("当前位置") } icon: { FluentIcon(name: "location.fill") }
                     }
                     Button {
                         showMap = true
                     } label: {
-                        Label("地图选点", systemImage: "map")
+                        Label { Text("地图选点") } icon: { FluentIcon(name: "map") }
                     }
                 }
                 .buttonStyle(.glass)
@@ -447,7 +453,7 @@ struct EditorView: View {
                     selectedPreset = nil
                 }
             } label: {
-                Label("恢复原信息", systemImage: "arrow.uturn.backward")
+                Label { Text("恢复原信息") } icon: { FluentIcon(name: "arrow.uturn.backward") }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
@@ -457,7 +463,7 @@ struct EditorView: View {
                 state.meta = PhotoMetadata()
                 selectedPreset = nil
             } label: {
-                Label("清空全部信息", systemImage: "trash")
+                Label { Text("清空全部信息") } icon: { FluentIcon(name: "trash") }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
@@ -474,7 +480,7 @@ struct EditorView: View {
                 Button {
                     exportToShare()
                 } label: {
-                    Label("分享文件", systemImage: "square.and.arrow.up")
+                    Label { Text("分享文件") } icon: { FluentIcon(name: "square.and.arrow.up") }
                         .font(.headline)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 14)
@@ -489,8 +495,7 @@ struct EditorView: View {
                             .padding(.horizontal, 26)
                             .padding(.vertical, 14)
                     } else {
-                        Label(imageDatas.count > 1 ? "保存 \(imageDatas.count) 张" : "保存到相册",
-                              systemImage: "square.and.arrow.down")
+                        Label { Text(imageDatas.count > 1 ? "保存 \(imageDatas.count) 张" : "保存到相册") } icon: { FluentIcon(name: "square.and.arrow.down") }
                             .font(.headline)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 14)
