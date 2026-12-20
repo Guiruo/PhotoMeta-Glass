@@ -16,7 +16,8 @@ struct ToolsView: View {
                     VStack(spacing: 14) {
                         WinUITitleBar()
                         toolGroup(title: "照片处理", icon: "photo.stack", tools: [
-                            ("调色盘解锁", "paintpalette.fill", "改成 iPhone 16/17/18 机型并转 HEIC，尝试开启摄影风格调色盘", AnyView(PaletteUnlockView())),
+                            ("调色盘", "paintpalette.fill", "底色/心情风格加二维调色盘，苹果摄影风格同款玩法", AnyView(StylePaletteView())),
+                            ("调色盘解锁", "lock.open.fill", "改成 iPhone 16/17/18 机型并转 HEIC，尝试开启摄影风格调色盘", AnyView(PaletteUnlockView())),
                             ("隐私清理", "eye.slash", "批量移除 GPS 或全部元信息", AnyView(PrivacyCleanView())),
                             ("转格式 / 压缩", "arrow.triangle.2.circlepath", "JPEG、HEIC、PNG 互转与缩放", AnyView(ConvertView())),
                             ("旋转 / 翻转", "rotate.right", "旋转 90°、水平或垂直翻转", AnyView(TransformView())),
@@ -1044,6 +1045,271 @@ struct PaletteUnlockView: View {
             }
             presetStore.addHistory("调色盘解锁 \(datas.count) 张 · 伪装 \(target.name)")
             alertMessage = "已保存 \(datas.count) 张到相册。去照片 App 打开新照片点「编辑」，看有没有出现「风格 / 调色盘」；没有的话换个目标机型再试，或发截图给我看。"
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - 自建调色盘（摄影风格）
+
+struct StylePreset: Identifiable {
+    let id = UUID()
+    let name: String
+    let group: String
+    let tone: Double      // -1...1
+    let color: Double     // -1...1
+    let intensity: Double // 0...1
+    let mono: Bool
+}
+
+struct StylePaletteView: View {
+    @EnvironmentObject private var presetStore: PresetStore
+    @State private var item: PhotosPickerItem?
+    @State private var original: UIImage?
+    @State private var rendered: UIImage?
+    @State private var selectedName = "中性"
+    @State private var tone = 0.0
+    @State private var color = 0.0
+    @State private var intensity = 1.0
+    @State private var mono = false
+    @State private var isSaving = false
+    @State private var alertMessage: String?
+
+    private let presets: [StylePreset] = [
+        StylePreset(name: "冷调玫瑰", group: "底色", tone: 0.05, color: -0.35, intensity: 0.8, mono: false),
+        StylePreset(name: "中性", group: "底色", tone: 0, color: 0, intensity: 0.6, mono: false),
+        StylePreset(name: "玫瑰金", group: "底色", tone: 0.10, color: 0.30, intensity: 0.8, mono: false),
+        StylePreset(name: "金色", group: "底色", tone: 0.05, color: 0.55, intensity: 0.85, mono: false),
+        StylePreset(name: "琥珀", group: "底色", tone: -0.05, color: 0.80, intensity: 0.9, mono: false),
+        StylePreset(name: "鲜艳", group: "心情", tone: 0.10, color: 0.45, intensity: 1.0, mono: false),
+        StylePreset(name: "自然", group: "心情", tone: 0, color: 0.10, intensity: 0.7, mono: false),
+        StylePreset(name: "明亮", group: "心情", tone: 0.35, color: 0.15, intensity: 0.9, mono: false),
+        StylePreset(name: "戏剧", group: "心情", tone: -0.45, color: 0.20, intensity: 1.0, mono: false),
+        StylePreset(name: "安静", group: "心情", tone: 0.15, color: -0.45, intensity: 0.85, mono: false),
+        StylePreset(name: "舒适", group: "心情", tone: -0.10, color: 0.35, intensity: 0.9, mono: false),
+        StylePreset(name: "飘渺", group: "心情", tone: 0.45, color: -0.25, intensity: 0.85, mono: false),
+        StylePreset(name: "黑白", group: "心情", tone: -0.10, color: 0, intensity: 1.0, mono: true)
+    ]
+
+    var body: some View {
+        ToolPage(title: "调色盘") {
+            SectionCard(title: "照片", icon: "photo") {
+                if let rendered {
+                    Image(uiImage: rendered)
+                        .resizable()
+                        .scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                } else {
+                    Text("选一张照片，用下面的风格和调色盘调色，效果和苹果摄影风格一样的玩法。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                PhotosPicker(selection: $item, matching: .images) {
+                    Label(original == nil ? "选择照片" : "换一张", systemImage: "photo.on.rectangle")
+                        .font(.headline)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 12)
+                }
+                .buttonStyle(.glassProminent)
+                .frame(maxWidth: .infinity)
+            }
+
+            SectionCard(title: "风格", icon: "paintpalette.fill") {
+                ForEach(["底色", "心情"], id: \.self) { group in
+                    Text(group)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(presets.filter { $0.group == group }) { preset in
+                                Button(preset.name) { apply(preset) }
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 9)
+                                    .background(
+                                        selectedName == preset.name
+                                            ? winUIAccent
+                                            : Color.white.opacity(0.55),
+                                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    )
+                                    .foregroundStyle(selectedName == preset.name ? .white : .primary)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .strokeBorder(Color.black.opacity(0.08), lineWidth: 1)
+                                    )
+                            }
+                        }
+                    }
+                }
+            }
+
+            SectionCard(title: "调色盘", icon: "square.grid.3x3.fill") {
+                palettePad
+                HStack {
+                    Text("强度")
+                        .font(.subheadline)
+                    Slider(value: $intensity, in: 0...1)
+                        .tint(winUIAccent)
+                    Text("\(Int(intensity * 100))")
+                        .font(.subheadline.monospacedDigit())
+                        .frame(width: 36, alignment: .trailing)
+                }
+                Text("左右拖调颜色，上下拖调色调。色调 \(Int(tone * 100)) · 颜色 \(Int(color * 100))")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button {
+                    Task { await save() }
+                } label: {
+                    Label(isSaving ? "保存中…" : "保存到相册", systemImage: "square.and.arrow.down")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                }
+                .buttonStyle(.glassProminent)
+                .disabled(rendered == nil || isSaving)
+            }
+        }
+        .onChange(of: item) { _, newItem in
+            guard let newItem else { return }
+            Task {
+                if let data = try? await newItem.loadTransferable(type: Data.self),
+                   let image = UIImage(data: data) {
+                    original = image
+                    render()
+                }
+            }
+        }
+        .onChange(of: tone) { _, _ in render() }
+        .onChange(of: color) { _, _ in render() }
+        .onChange(of: intensity) { _, _ in render() }
+        .alert("提示", isPresented: Binding(
+            get: { alertMessage != nil },
+            set: { if !$0 { alertMessage = nil } }
+        )) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(alertMessage ?? "")
+        }
+    }
+
+    private var palettePad: some View {
+        GeometryReader { geo in
+            let size = min(geo.size.width, 280)
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.blue.opacity(0.35), Color.white.opacity(0.65),
+                                     Color.orange.opacity(0.45)],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    )
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.55), Color.clear,
+                                     Color.black.opacity(0.35)],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    )
+                // WinUI 网格线
+                ForEach(1..<4) { i in
+                    Rectangle()
+                        .fill(Color.white.opacity(0.5))
+                        .frame(width: 1)
+                        .offset(x: -size / 2 + size * CGFloat(i) / 4)
+                    Rectangle()
+                        .fill(Color.white.opacity(0.5))
+                        .frame(height: 1)
+                        .offset(y: -size / 2 + size * CGFloat(i) / 4)
+                }
+                Circle()
+                    .fill(.white)
+                    .frame(width: 26, height: 26)
+                    .overlay(Circle().strokeBorder(winUIAccent, lineWidth: 3))
+                    .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+                    .offset(x: CGFloat(color) * size / 2, y: -CGFloat(tone) * size / 2)
+            }
+            .frame(width: size, height: size)
+            .frame(maxWidth: .infinity)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let x = (value.location.x - (geo.size.width - size) / 2) / size * 2 - 1
+                        let y = value.location.y / size * 2 - 1
+                        color = min(1, max(-1, Double(x)))
+                        tone = min(1, max(-1, -Double(y)))
+                    }
+            )
+        }
+        .frame(height: 280)
+    }
+
+    private func apply(_ preset: StylePreset) {
+        selectedName = preset.name
+        tone = preset.tone
+        color = preset.color
+        intensity = preset.intensity
+        mono = preset.mono
+        render()
+    }
+
+    private func render() {
+        guard let original, let cgImage = original.cgImage else { return }
+        let context = CIContext()
+        var image = CIImage(cgImage: cgImage)
+        let t = tone * intensity
+        let c = color * intensity
+        if mono {
+            if let filter = CIFilter(name: "CIPhotoEffectMono") {
+                filter.setValue(image, forKey: kCIInputImageKey)
+                if let output = filter.outputImage { image = output }
+            }
+        } else {
+            // 颜色：色温（冷暖）+ 饱和度/鲜艳度
+            if let filter = CIFilter(name: "CITemperatureAndTint") {
+                filter.setValue(image, forKey: kCIInputImageKey)
+                filter.setValue(CIVector(x: 6500 - CGFloat(c) * 2200, y: CGFloat(c) * 60),
+                                forKey: "inputNeutral")
+                filter.setValue(CIVector(x: 6500, y: 0), forKey: "inputTargetNeutral")
+                if let output = filter.outputImage { image = output }
+            }
+            if let filter = CIFilter(name: "CIVibrance") {
+                filter.setValue(image, forKey: kCIInputImageKey)
+                filter.setValue(NSNumber(value: c * 0.9), forKey: "inputAmount")
+                if let output = filter.outputImage { image = output }
+            }
+        }
+        // 色调：亮度 + 对比度 + 高光阴影
+        if let filter = CIFilter(name: "CIColorControls") {
+            filter.setValue(image, forKey: kCIInputImageKey)
+            filter.setValue(NSNumber(value: t * 0.14), forKey: kCIInputBrightnessKey)
+            filter.setValue(NSNumber(value: 1.0 - t * 0.22), forKey: kCIInputContrastKey)
+            filter.setValue(NSNumber(value: mono ? 0.0 : 1.0 + c * 0.25),
+                            forKey: kCIInputSaturationKey)
+            if let output = filter.outputImage { image = output }
+        }
+        if let filter = CIFilter(name: "CIHighlightShadowAdjust") {
+            filter.setValue(image, forKey: kCIInputImageKey)
+            filter.setValue(NSNumber(value: 1.0 - max(0, t) * 0.5), forKey: "inputHighlightAmount")
+            filter.setValue(NSNumber(value: max(0, t) * 0.6), forKey: "inputShadowAmount")
+            if let output = filter.outputImage { image = output }
+        }
+        if let output = context.createCGImage(image, from: image.extent) {
+            rendered = UIImage(cgImage: output, scale: original.scale,
+                               orientation: original.imageOrientation)
+        }
+    }
+
+    private func save() async {
+        guard let rendered, let data = rendered.jpegData(compressionQuality: 0.95) else { return }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            try await PhotoSaver.save(data)
+            presetStore.addHistory("调色盘 \(selectedName) · 色调 \(Int(tone * 100)) 颜色 \(Int(color * 100))")
+            alertMessage = "已保存到相册。"
         } catch {
             alertMessage = error.localizedDescription
         }
